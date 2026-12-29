@@ -139,7 +139,7 @@ func (c *Client) GenerateImage(
 	}
 
 	var out predictResponse
-	path := "/models/" + req.Model + ":predict"
+	path := modelPath(req.Model) + ":predict"
 	if err := c.postJSON(ctx, path, &wire, &out); err != nil {
 		return nil, err
 	}

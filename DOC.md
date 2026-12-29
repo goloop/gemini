@@ -70,6 +70,13 @@ resp.Usage
 `Text`, a tool call as a chunk with `ToolCall`, and a final chunk with `Done`
 and `Usage`.
 
+`Usage.OutputTokens` is everything the model produced: the answer and the
+thinking behind it (`candidatesTokenCount` plus `thoughtsTokenCount`), which is
+what output is billed by. A model is named with or without the `models/`
+prefix the API lists it with. The native `StreamGenerateContent` ends with
+`io.ErrUnexpectedEOF` when the stream stops before a candidate reports a
+`finishReason`.
+
 ```go
 for chunk, err := range c.Stream(ctx, req) {
 	if err != nil {

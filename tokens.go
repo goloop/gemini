@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"context"
+
 	"github.com/goloop/ai"
 )
 
@@ -28,7 +29,7 @@ func (c *Client) CountTokens(
 	var out struct {
 		TotalTokens int `json:"totalTokens"`
 	}
-	path := "/models/" + model + ":countTokens"
+	path := modelPath(model) + ":countTokens"
 	if err := c.postJSON(ctx, path, body, &out); err != nil {
 		return 0, err
 	}

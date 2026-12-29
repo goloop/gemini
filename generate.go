@@ -89,11 +89,14 @@ func (c *Client) generateContent(
 	model string,
 	req *GenerateRequest,
 ) (*GenerateResponse, []byte, error) {
+	if req == nil {
+		return nil, nil, ai.ErrNoRequest
+	}
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, nil, err
 	}
-	path := "/models/" + model + ":generateContent"
+	path := modelPath(model) + ":generateContent"
 	data, status, err := c.send(ctx, http.MethodPost, path, body)
 	if err != nil {
 		return nil, nil, err
@@ -343,10 +346,7 @@ func geminiToResponse(model string, gr *GenerateResponse, raw []byte) *ai.Respon
 		}
 	}
 	if gr.UsageMetadata != nil {
-		resp.Usage = ai.Usage{
-			InputTokens:  gr.UsageMetadata.PromptTokenCount,
-			OutputTokens: gr.UsageMetadata.CandidatesTokenCount,
-		}
+		resp.Usage = gr.UsageMetadata.usage()
 	}
 	return resp
 }

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-29
+
+Count thinking tokens as output tokens.
+
+Accept model names with the `models/` prefix in every call.
+
+Report a native stream that stops before its end, and an embedding response with fewer vectors than inputs.
+
+Leave the model's thoughts out of the native response text.
+
+Track ai v1.3.1.
+
 ## [1.2.3] - 2026-11-26
 
 Keep long responses streaming and check completion data. Carry signed function calls through shared conversation history.

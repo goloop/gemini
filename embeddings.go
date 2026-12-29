@@ -1,6 +1,11 @@
 package gemini
 
-import "context"
+import (
+	"context"
+	"fmt"
+
+	"github.com/goloop/ai"
+)
 
 // EmbedRequest is the native embedContent request body.
 type EmbedRequest struct {
@@ -24,7 +29,10 @@ func (c *Client) EmbedContent(
 	var out struct {
 		Embedding Embedding `json:"embedding"`
 	}
-	path := "/models/" + model + ":embedContent"
+	if req == nil {
+		return nil, ai.ErrNoRequest
+	}
+	path := modelPath(model) + ":embedContent"
 	if err := c.postJSON(ctx, path, req, &out); err != nil {
 		return nil, err
 	}
@@ -45,7 +53,7 @@ func (c *Client) Embed(
 	reqs := make([]item, len(texts))
 	for i, t := range texts {
 		reqs[i] = item{
-			Model:   "models/" + model,
+			Model:   modelPath(model)[1:],
 			Content: Content{Parts: []Part{{Text: t}}},
 		}
 	}
@@ -56,9 +64,12 @@ func (c *Client) Embed(
 	body := struct {
 		Requests []item `json:"requests"`
 	}{Requests: reqs}
-	path := "/models/" + model + ":batchEmbedContents"
+	path := modelPath(model) + ":batchEmbedContents"
 	if err := c.postJSON(ctx, path, body, &out); err != nil {
 		return nil, err
+	}
+	if len(out.Embeddings) != len(texts) {
+		return nil, fmt.Errorf("gemini: expected %d embeddings, got %d", len(texts), len(out.Embeddings))
 	}
 
 	vecs := make([][]float64, len(out.Embeddings))

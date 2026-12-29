@@ -1,9 +1,6 @@
 package gemini
 
-import (
-	"context"
-	"strings"
-)
+import "context"
 
 // Model describes a Gemini model as reported by the API.
 type Model struct {
@@ -31,7 +28,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 // GetModel retrieves one model by name, with or without the "models/" prefix.
 func (c *Client) GetModel(ctx context.Context, model string) (*Model, error) {
 	var m Model
-	path := "/models/" + strings.TrimPrefix(model, "models/")
+	path := modelPath(model)
 	if err := c.getJSON(ctx, path, &m); err != nil {
 		return nil, err
 	}

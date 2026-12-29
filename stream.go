@@ -65,10 +65,8 @@ func (c *Client) Stream(
 				return
 			}
 			if gr.UsageMetadata != nil {
-				usage = &ai.Usage{
-					InputTokens:  gr.UsageMetadata.PromptTokenCount,
-					OutputTokens: gr.UsageMetadata.CandidatesTokenCount,
-				}
+				u := gr.UsageMetadata.usage()
+				usage = &u
 			}
 			if err := blockedError(&gr); err != nil {
 				yield(ai.Chunk{}, err)
@@ -162,6 +160,10 @@ func (c *Client) StreamGenerateContent(
 	req *GenerateRequest,
 ) iter.Seq2[*GenerateResponse, error] {
 	return func(yield func(*GenerateResponse, error) bool) {
+		if req == nil {
+			yield(nil, ai.ErrNoRequest)
+			return
+		}
 		body, err := json.Marshal(req)
 		if err != nil {
 			yield(nil, err)
@@ -174,6 +176,7 @@ func (c *Client) StreamGenerateContent(
 		}
 		defer resp.Body.Close()
 
+		finished := false
 		for data, err := range ai.SSEEvents(resp.Body) {
 			if err != nil {
 				yield(nil, err)
@@ -184,9 +187,22 @@ func (c *Client) StreamGenerateContent(
 				yield(nil, e)
 				return
 			}
+			if blockedError(&gr) != nil {
+				finished = true
+			}
+			for _, cand := range gr.Candidates {
+				if cand.FinishReason != "" {
+					finished = true
+				}
+			}
 			if !yield(&gr, nil) {
 				return
 			}
+		}
+		// A stream ends with a candidate that carries a finishReason, or
+		// with a prompt the provider refused; anything else was cut off.
+		if !finished {
+			yield(nil, io.ErrUnexpectedEOF)
 		}
 	}
 }
@@ -197,7 +213,7 @@ func (c *Client) openStream(
 	model string,
 	body []byte,
 ) (*http.Response, error) {
-	url := c.opts.BaseURL + "/models/" + model + ":streamGenerateContent?alt=sse"
+	url := c.opts.BaseURL + modelPath(model) + ":streamGenerateContent?alt=sse"
 	resp, err := c.opts.DoStream(ctx, http.MethodPost, url, body, c.headers())
 	if err != nil {
 		return nil, err

@@ -3,6 +3,8 @@ package gemini
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/goloop/ai"
 )
 
 // Content is one turn of a conversation: a role ("user" or "model") and its
@@ -188,16 +190,39 @@ type UsageMetadata struct {
 	PromptTokenCount     int `json:"promptTokenCount"`
 	CandidatesTokenCount int `json:"candidatesTokenCount"`
 	TotalTokenCount      int `json:"totalTokenCount"`
+
+	// ThoughtsTokenCount is what the model spent thinking. It is produced
+	// and billed as output, and is not part of CandidatesTokenCount.
+	ThoughtsTokenCount int `json:"thoughtsTokenCount,omitempty"`
+}
+
+// usage reports the counts in the shared form. Output is everything the model
+// produced: the answer and the thinking behind it.
+func (u *UsageMetadata) usage() ai.Usage {
+	return ai.Usage{
+		InputTokens:  u.PromptTokenCount,
+		OutputTokens: u.CandidatesTokenCount + u.ThoughtsTokenCount,
+	}
+}
+
+// modelPath returns the path of a model under the base URL. A model is named
+// with or without the "models/" prefix the API itself lists it with.
+func modelPath(model string) string {
+	return "/models/" + strings.TrimPrefix(model, "models/")
 }
 
 // Text returns the concatenation of the text parts of the first candidate.
+// The model's thoughts, when the response includes them, are not the answer
+// and are left out.
 func (r *GenerateResponse) Text() string {
 	if len(r.Candidates) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	for _, p := range r.Candidates[0].Content.Parts {
-		b.WriteString(p.Text)
+		if !p.Thought {
+			b.WriteString(p.Text)
+		}
 	}
 	return b.String()
 }

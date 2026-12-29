@@ -69,6 +69,13 @@ resp.Usage
 `Stream` повертає `iter.Seq2[ai.Chunk, error]`: текстові дельти чанками з `Text`,
 виклик інструмента - чанком із `ToolCall`, фінальний чанк - `Done` і `Usage`.
 
+`Usage.OutputTokens` - це все, що модель згенерувала: відповідь і міркування
+за нею (`candidatesTokenCount` плюс `thoughtsTokenCount`), саме за цим
+тарифікується вихід. Модель можна назвати з префіксом `models/`, з яким її
+перелічує API, або без нього. Нативний `StreamGenerateContent` завершується
+`io.ErrUnexpectedEOF`, коли стрім обривається до того, як кандидат повідомить
+`finishReason`.
+
 ```go
 for chunk, err := range c.Stream(ctx, req) {
 	if err != nil {

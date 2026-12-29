@@ -98,7 +98,7 @@ func TestGenerateContentNative(t *testing.T) {
 func TestStreamGenerateContentNative(t *testing.T) {
 	events := []string{
 		`data: {"candidates":[{"content":{"parts":[{"text":"a"}]}}]}`, ``,
-		`data: {"candidates":[{"content":{"parts":[{"text":"b"}]}}]}`, ``,
+		`data: {"candidates":[{"content":{"parts":[{"text":"b"}]},"finishReason":"STOP"}]}`, ``,
 	}
 	c, done := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		for _, line := range events {
