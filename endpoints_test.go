@@ -120,3 +120,72 @@ func TestStreamGenerateContentNative(t *testing.T) {
 		t.Errorf("text = %q", text.String())
 	}
 }
+
+func TestModelsFollowsPages(t *testing.T) {
+	var asked []string
+	c, done := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.RawQuery)
+		switch r.URL.Query().Get("pageToken") {
+		case "":
+			io.WriteString(w, `{"models":[{"name":"models/a"}],"nextPageToken":"n/1 +"}`)
+		case "n/1 +":
+			io.WriteString(w, `{"models":[{"name":"models/b"}]}`)
+		}
+	})
+	defer done()
+
+	models, err := c.Models(context.Background())
+	if err != nil || len(models) != 2 || models[1].Name != "models/b" {
+		t.Fatalf("models %+v, %v", models, err)
+	}
+	if len(asked) != 2 || !strings.HasSuffix(asked[1], "pageSize=1000&pageToken=n%2F1+%2B") {
+		t.Fatalf("asked %q", asked)
+	}
+}
+
+func TestModelsStopsOnRepeatedToken(t *testing.T) {
+	calls := 0
+	c, done := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		io.WriteString(w, `{"models":[{"name":"models/x"}],"nextPageToken":"loop"}`)
+	})
+	defer done()
+	if _, err := c.Models(context.Background()); err == nil || calls != 2 {
+		t.Fatalf("%d calls, %v", calls, err)
+	}
+}
+
+// An element without values is a missing vector, not a vector.
+func TestEmbedNeedsEveryVector(t *testing.T) {
+	for body, ok := range map[string]bool{
+		`{"embeddings":[]}`:                 false,
+		`{"embeddings":[null]}`:             false,
+		`{"embeddings":[{}]}`:               false,
+		`{"embeddings":[{"values":null}]}`:  false,
+		`{"embeddings":[{"values":[]}]}`:    false,
+		`{"embeddings":[{"values":[0,0]}]}`: true,
+	} {
+		c, done := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, body)
+		})
+		out, err := c.Embed(context.Background(), "m", "text")
+		done()
+		if ok != (err == nil) {
+			t.Errorf("%s: %v, %v", body, out, err)
+		}
+	}
+	for body, ok := range map[string]bool{
+		`{}`:                             false,
+		`{"embedding":{"values":[]}}`:    false,
+		`{"embedding":{"values":[0.5]}}`: true,
+	} {
+		c, done := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, body)
+		})
+		out, err := c.EmbedContent(context.Background(), "m", &EmbedRequest{})
+		done()
+		if ok != (err == nil) {
+			t.Errorf("%s: %v, %v", body, out, err)
+		}
+	}
+}

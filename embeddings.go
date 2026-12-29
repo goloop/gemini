@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/goloop/ai"
@@ -35,6 +36,9 @@ func (c *Client) EmbedContent(
 	path := modelPath(model) + ":embedContent"
 	if err := c.postJSON(ctx, path, req, &out); err != nil {
 		return nil, err
+	}
+	if len(out.Embedding.Values) == 0 {
+		return nil, errors.New("gemini: the response carries no embedding")
 	}
 	return &out.Embedding, nil
 }
@@ -74,6 +78,9 @@ func (c *Client) Embed(
 
 	vecs := make([][]float64, len(out.Embeddings))
 	for i, e := range out.Embeddings {
+		if len(e.Values) == 0 {
+			return nil, fmt.Errorf("gemini: no embedding for text %d", i)
+		}
 		vecs[i] = e.Values
 	}
 	return vecs, nil

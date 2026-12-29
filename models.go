@@ -1,6 +1,10 @@
 package gemini
 
-import "context"
+import (
+	"context"
+	"errors"
+	"net/url"
+)
 
 // Model describes a Gemini model as reported by the API.
 type Model struct {
@@ -14,15 +18,31 @@ type Model struct {
 	SupportedGenerationMethods []string `json:"supportedGenerationMethods,omitempty"`
 }
 
-// Models lists the models available to the account.
+// Models lists the models available to the account. It asks for the largest
+// page the API serves and follows the continuation token until the list ends.
 func (c *Client) Models(ctx context.Context) ([]Model, error) {
-	var out struct {
-		Models []Model `json:"models"`
+	var all []Model
+	seen := map[string]bool{}
+	path := "/models?pageSize=1000"
+	for {
+		var out struct {
+			Models []Model `json:"models"`
+			Next   string  `json:"nextPageToken"`
+		}
+		if err := c.getJSON(ctx, path, &out); err != nil {
+			return nil, err
+		}
+		all = append(all, out.Models...)
+		if out.Next == "" {
+			return all, nil
+		}
+		// A token that comes back a second time would never let the list end.
+		if seen[out.Next] {
+			return nil, errors.New("gemini: the model list repeats a page token")
+		}
+		seen[out.Next] = true
+		path = "/models?pageSize=1000&pageToken=" + url.QueryEscape(out.Next)
 	}
-	if err := c.getJSON(ctx, "/models?pageSize=1000", &out); err != nil {
-		return nil, err
-	}
-	return out.Models, nil
 }
 
 // GetModel retrieves one model by name, with or without the "models/" prefix.
