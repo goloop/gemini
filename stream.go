@@ -40,7 +40,7 @@ func (c *Client) Stream(
 		}
 		defer resp.Body.Close()
 
-		var usage *ai.Usage
+		var usage ai.Usage
 		seen := map[string]int{}
 
 		// searches is the largest count any event reported, and sourced is how
@@ -64,9 +64,12 @@ func (c *Client) Stream(
 				yield(ai.Chunk{}, e)
 				return
 			}
+			if gr.Error != nil {
+				yield(ai.Chunk{}, gr.failure(data))
+				return
+			}
 			if gr.UsageMetadata != nil {
-				u := gr.UsageMetadata.usage()
-				usage = &u
+				usage = gr.UsageMetadata.usage()
 			}
 			if err := blockedError(&gr); err != nil {
 				yield(ai.Chunk{}, err)
@@ -129,7 +132,8 @@ func (c *Client) Stream(
 			yield(ai.Chunk{}, err)
 			return
 		}
-		yield(ai.Chunk{Done: true, Usage: usage, Hosted: reports}, nil)
+		final := usage
+		yield(ai.Chunk{Done: true, Usage: &final, Hosted: reports}, nil)
 	}
 }
 
@@ -187,6 +191,10 @@ func (c *Client) StreamGenerateContent(
 				yield(nil, e)
 				return
 			}
+			if gr.Error != nil {
+				yield(nil, gr.failure(data))
+				return
+			}
 			if blockedError(&gr) != nil {
 				finished = true
 			}
@@ -227,4 +235,10 @@ func (c *Client) openStream(
 		return nil, parseError(resp.StatusCode, data)
 	}
 	return resp, nil
+}
+
+// failure turns an error announced inside a stream into an *ai.APIError. The
+// HTTP status was 200 by then, so the status comes from the event itself.
+func (gr *GenerateResponse) failure(data string) error {
+	return parseError(gr.Error.Code, []byte(data))
 }

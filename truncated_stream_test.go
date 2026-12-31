@@ -94,3 +94,33 @@ func TestStreamGenerateContentBrokenEventIsAnError(t *testing.T) {
 		t.Error("a broken event was skipped without an error")
 	}
 }
+
+// A failure announced inside the stream keeps the provider's own words.
+func TestStreamErrorEvent(t *testing.T) {
+	_, doneSeen, err := streamOf(t, []string{
+		`data: {"candidates":[{"content":{"parts":[{"text":"half"}]}}]}`, ``,
+		`data: {"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}`, ``,
+	})
+	var apiErr *ai.APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != 503 ||
+		apiErr.Message != "overloaded" || apiErr.Type != "UNAVAILABLE" {
+		t.Fatalf("err = %v, want the provider's error", err)
+	}
+	if doneSeen {
+		t.Error("a failed stream reported Done")
+	}
+}
+
+// The API refuses a part without data and a turn without parts.
+func TestEmptyTextIsNotSent(t *testing.T) {
+	got := geminiContents(&ai.Request{Messages: []ai.Message{
+		ai.UserText("hi"),
+		ai.AssistantText(""),
+		{Role: ai.RoleAssistant, Parts: []ai.Part{
+			ai.Text{}, ai.ToolUse{ID: "f-0", Name: "f"},
+		}},
+	}})
+	if len(got) != 2 || len(got[1].Parts) != 1 {
+		t.Errorf("contents = %+v", got)
+	}
+}

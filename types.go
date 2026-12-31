@@ -127,6 +127,10 @@ type GenerateResponse struct {
 	UsageMetadata  *UsageMetadata  `json:"usageMetadata,omitempty"`
 	ModelVersion   string          `json:"modelVersion,omitempty"`
 	PromptFeedback *PromptFeedback `json:"promptFeedback,omitempty"`
+
+	// Error is set on a stream event that reports a failure after the
+	// stream started.
+	Error *StreamError `json:"error,omitempty"`
 }
 
 // PromptFeedback reports why a prompt was rejected. BlockReason is empty for a
@@ -232,4 +236,11 @@ func (call FunctionCall) input() json.RawMessage {
 		return json.RawMessage("{}")
 	}
 	return call.Args
+}
+
+// StreamError is a failure the API reports inside a stream.
+type StreamError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Status  string `json:"status"`
 }

@@ -156,7 +156,9 @@ func geminiContents(req *ai.Request) []Content {
 		for _, p := range m.Parts {
 			switch v := p.(type) {
 			case ai.Text:
-				parts = append(parts, Part{Text: v.Text})
+				if v.Text != "" { // a part without data is refused
+					parts = append(parts, Part{Text: v.Text})
+				}
 			case ai.Image:
 				if len(v.Data) > 0 {
 					parts = append(parts, Part{InlineData: &Blob{
@@ -181,6 +183,9 @@ func geminiContents(req *ai.Request) []Content {
 					Name: name, Response: functionResponsePayload(v),
 				}})
 			}
+		}
+		if len(parts) == 0 { // so is a turn without parts
+			continue
 		}
 		out = append(out, Content{Role: role, Parts: parts})
 	}
@@ -320,7 +325,7 @@ func toolUse(p Part, seen map[string]int) ai.ToolUse {
 // geminiToResponse maps a native response onto an ai.Response. Function calls
 // use their name as the tool-call ID, since Gemini keys results by name.
 func geminiToResponse(model string, gr *GenerateResponse, raw []byte) *ai.Response {
-	resp := &ai.Response{Model: model, Raw: append(json.RawMessage(nil), raw...)}
+	resp := &ai.Response{Model: model, Raw: raw}
 	if len(gr.Candidates) > 0 {
 		cand := gr.Candidates[0]
 		resp.StopReason = cand.FinishReason
